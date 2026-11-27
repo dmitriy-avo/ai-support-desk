@@ -101,7 +101,8 @@ def run_console(
     print(
         "Команды: /new — новый диалог, "
         "/analyze — анализ обращения, "
-        "/exit — выход."
+        "/confirm — подтвердить действие, "
+        "/cancel — отменить действие, /exit — выход."
     )
 
     print("Во время ответа нажмите Ctrl+C, чтобы отменить генерацию.")
@@ -117,6 +118,28 @@ def run_console(
             service.reset_session(session_id)
             session_id = uuid4().hex
             print(f"Новый Session ID: {session_id}")
+            continue
+
+        if command == "/confirm":
+            try:
+                action = service.confirm_pending(session_id)
+            except ChatServiceError as error:
+                print(f"Ошибка подтверждения: {error}")
+                continue
+
+            print(action.text)
+            print(f"Статус аудита: {action.audit.status}")
+            continue
+
+        if command == "/cancel":
+            try:
+                action = service.cancel_pending(session_id)
+            except ChatServiceError as error:
+                print(f"Ошибка отмены: {error}")
+                continue
+
+            print(action.text)
+            print(f"Статус аудита: {action.audit.status}")
             continue
 
         if command == "/analyze":

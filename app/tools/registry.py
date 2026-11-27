@@ -1,3 +1,5 @@
+from enum import StrEnum
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from re import fullmatch
@@ -19,12 +21,18 @@ class ToolNotRegisteredError(ToolRegistryError):
     pass
 
 
+class ToolAccess(StrEnum):
+    READ_ONLY = "read_only"
+    WRITE = "write"
+
+
 @dataclass(frozen=True)
 class RegisteredTool[ArgumentsT: BaseModel, ResultT: BaseModel]:
     name: str
     description: str
     arguments_model: type[ArgumentsT]
     handler: Callable[[ArgumentsT], ResultT]
+    access: ToolAccess = ToolAccess.READ_ONLY
     timeout_seconds: float = 2.0
 
     def __post_init__(self) -> None:

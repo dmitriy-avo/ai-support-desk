@@ -1,5 +1,5 @@
 from enum import StrEnum
-from app.tools.registry import RegisteredTool
+from app.tools.registry import RegisteredTool, ToolAccess
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -68,5 +68,6 @@ ORDER_STATUS_TOOL = RegisteredTool[GetOrderStatusArguments, OrderStatusResult](
     ),
     arguments_model=GetOrderStatusArguments,
     handler=get_order_status,
+    access=ToolAccess.READ_ONLY,
     timeout_seconds=2.0,
 )

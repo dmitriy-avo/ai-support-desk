@@ -5,3 +5,5 @@ __pycache__/
 .env
 /Experiments and tests/
 evals/results/
+/.learning/
+/AGENTS.md

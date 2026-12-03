@@ -13,11 +13,10 @@ from app.models.support_request_validation import (
 from app.prompts.support_request_analysis import (
     SUPPORT_REQUEST_ANALYSIS_PROMPT,
 )
-from app.schemas.support_request import (
-    SUPPORT_REQUEST_SCHEMA,
-    SUPPORT_REQUEST_SCHEMA_NAME,
-)
 
+
+SUPPORT_REQUEST_SCHEMA_NAME = "support_request"
+SUPPORT_REQUEST_SCHEMA = SupportRequestAnalysis.model_json_schema()
 
 DEVELOPER_INSTRUCTION = SUPPORT_REQUEST_ANALYSIS_PROMPT.render()
 MAX_REPAIR_ATTEMPTS = 1

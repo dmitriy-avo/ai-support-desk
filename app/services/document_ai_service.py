@@ -1,0 +1,187 @@
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from app.files.documents.extraction import (
+    DocumentExtractionError,
+    DocumentExtractor,
+)
+from app.files.tables.analysis import TableAnalysisError
+from app.files.tables.extraction import (
+    TableExtractionError,
+    TableExtractor,
+)
+from app.files.temporary_storage import (
+    TemporaryFileStorage,
+    TemporaryFileStorageError,
+)
+from app.files.validation import (
+    FileKind,
+    FileValidationError,
+    FileValidationPolicy,
+    FileValidator,
+    ValidatedFile,
+)
+from app.services.document_ai_context import (
+    DocumentAIContextError,
+    DocumentContextPreparer,
+    PreparedFileContext,
+    TableAnalysisPlan,
+    TableContextPreparer,
+)
+from app.services.document_content_analyzer import (
+    DocumentAIResult,
+    DocumentContentAnalyzer,
+    DocumentContentAnalyzerError,
+)
+
+
+DOCUMENT_KINDS = frozenset(
+    {
+        FileKind.TEXT,
+        FileKind.MARKDOWN,
+        FileKind.PDF,
+        FileKind.DOCX,
+    }
+)
+TABLE_KINDS = frozenset({FileKind.CSV, FileKind.XLSX})
+
+
+class DocumentAIServiceError(RuntimeError):
+    pass
+
+
+class DocumentAIInputError(DocumentAIServiceError):
+    pass
+
+
+class DocumentAIPreparationError(DocumentAIServiceError):
+    pass
+
+
+class DocumentAIModelError(DocumentAIServiceError):
+    pass
+
+
+@dataclass(frozen=True)
+class DocumentAIRequest:
+    source_path: Path
+    question: str
+    sheet_name: str | None = None
+    table_plan: TableAnalysisPlan | None = None
+
+
+class DocumentAIService:
+    def __init__(
+        self,
+        file_policy: FileValidationPolicy,
+        validator: FileValidator,
+        storage: TemporaryFileStorage,
+        document_extractor: DocumentExtractor,
+        table_extractor: TableExtractor,
+        document_context_preparer: DocumentContextPreparer,
+        table_context_preparer: TableContextPreparer,
+        content_analyzer: DocumentContentAnalyzer,
+    ) -> None:
+        self._file_policy = file_policy
+        self._validator = validator
+        self._storage = storage
+        self._document_extractor = document_extractor
+        self._table_extractor = table_extractor
+        self._document_context_preparer = document_context_preparer
+        self._table_context_preparer = table_context_preparer
+        self._content_analyzer = content_analyzer
+
+    def analyze(
+        self,
+        request: DocumentAIRequest,
+    ) -> DocumentAIResult:
+        question = request.question.strip()
+        if not question:
+            raise DocumentAIInputError(
+                "Вопрос не должен быть пустым."
+            )
+
+        try:
+            context = self._prepare_from_file(request)
+        except DocumentAIServiceError:
+            raise
+        except (
+            FileValidationError,
+            TemporaryFileStorageError,
+        ) as error:
+            raise DocumentAIInputError(str(error)) from error
+        except (
+            DocumentExtractionError,
+            TableExtractionError,
+            TableAnalysisError,
+            DocumentAIContextError,
+        ) as error:
+            raise DocumentAIPreparationError(str(error)) from error
+
+        try:
+            return self._content_analyzer.analyze(
+                question,
+                context,
+            )
+        except DocumentContentAnalyzerError as error:
+            raise DocumentAIModelError(str(error)) from error
+
+    def _prepare_from_file(
+        self,
+        request: DocumentAIRequest,
+    ) -> PreparedFileContext:
+        validated = self._validator.validate(request.source_path)
+
+        with self._storage.stage(validated) as temporary_path:
+            staged_policy = replace(
+                self._file_policy,
+                allowed_root=temporary_path.parent,
+            )
+            staged_validator = FileValidator(staged_policy)
+            staged_file = staged_validator.validate(
+                temporary_path,
+                declared_media_type=validated.media_type,
+            )
+            staged_file = replace(
+                staged_file,
+                original_name=validated.original_name,
+            )
+
+            return self._prepare_context(staged_file, request)
+
+    def _prepare_context(
+        self,
+        file: ValidatedFile,
+        request: DocumentAIRequest,
+    ) -> PreparedFileContext:
+        if file.kind in DOCUMENT_KINDS:
+            if request.sheet_name is not None:
+                raise DocumentAIInputError(
+                    "Для документа нельзя выбирать лист."
+                )
+            if request.table_plan is not None:
+                raise DocumentAIInputError(
+                    "Для документа не нужен табличный план."
+                )
+
+            document = self._document_extractor.extract(file)
+            return self._document_context_preparer.prepare(document)
+
+        if file.kind in TABLE_KINDS:
+            if request.table_plan is None:
+                raise DocumentAIInputError(
+                    "Для таблицы нужен TableAnalysisPlan."
+                )
+
+            table = self._table_extractor.extract(
+                file,
+                sheet_name=request.sheet_name,
+            )
+            return self._table_context_preparer.prepare(
+                table,
+                request.table_plan,
+            )
+
+        raise DocumentAIPreparationError(
+            f"AI-анализ формата {file.kind} пока не поддерживается."
+        )

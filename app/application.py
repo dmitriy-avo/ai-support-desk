@@ -1,11 +1,30 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.chat_history import SlidingWindowHistory, TokenCounter
 from app.config import Settings
+from app.files.documents.factory import (
+    build_default_document_extractor,
+)
+from app.files.tables.factory import (
+    build_default_table_extractor,
+)
+from app.files.tables.analysis import TableAnalyzer
+from app.files.tables.extraction import TableExtractionPolicy
+from app.files.temporary_storage import TemporaryFileStorage
+from app.files.validation import FileValidationPolicy, FileValidator
 from app.llm.client import LLMClient
 from app.services.chat_service import ChatService
 from app.services.conversation_summary_service import (
     ConversationSummaryService,
+)
+from app.services.document_ai_context import (
+    DocumentContextPreparer,
+    TableContextPreparer,
+)
+from app.services.document_ai_service import DocumentAIService
+from app.services.document_content_analyzer import (
+    DocumentContentAnalyzer,
 )
 from app.services.support_request_analyzer import (
     SupportRequestAnalyzer,
@@ -28,6 +47,42 @@ class ApplicationContainer:
             self.tool_executor.close()
         finally:
             self.llm_client.close()
+
+
+def build_document_ai_service(
+    llm_client: LLMClient,
+    allowed_root: Path,
+) -> DocumentAIService:
+    file_policy = FileValidationPolicy(
+        allowed_root=allowed_root,
+        max_size_bytes=10 * 1_024 * 1_024,
+    )
+    validator = FileValidator(file_policy)
+    storage = TemporaryFileStorage(
+        max_size_bytes=file_policy.max_size_bytes
+    )
+
+    document_extractor = build_default_document_extractor()
+
+    table_policy = TableExtractionPolicy(
+        max_rows=5_000,
+        max_columns=100,
+    )
+    table_extractor = build_default_table_extractor(table_policy)
+    table_analyzer = TableAnalyzer()
+
+    return DocumentAIService(
+        file_policy=file_policy,
+        validator=validator,
+        storage=storage,
+        document_extractor=document_extractor,
+        table_extractor=table_extractor,
+        document_context_preparer=DocumentContextPreparer(),
+        table_context_preparer=TableContextPreparer(
+            table_analyzer
+        ),
+        content_analyzer=DocumentContentAnalyzer(llm_client),
+    )
 
 
 def build_application(settings: Settings) -> ApplicationContainer:

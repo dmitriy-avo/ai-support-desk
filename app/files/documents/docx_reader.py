@@ -7,7 +7,7 @@ from docx.opc.exceptions import PackageNotFoundError
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from app.files.document_extraction import (
+from app.files.documents.extraction import (
     DocumentPart,
     DocumentReadError,
     EmptyDocumentError,

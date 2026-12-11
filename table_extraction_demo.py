@@ -1,19 +1,17 @@
 from dataclasses import replace
 from pathlib import Path
 
-from app.files.default_table_extractor import (
-    build_default_table_extractor,
-)
-from app.files.table_analysis import (
+from app.files.tables.analysis import (
     TableAnalysisError,
     TableAnalyzer,
 )
-from app.files.table_extraction import (
+from app.files.tables.extraction import (
     ExtractedTable,
     TableExtractionError,
     TableExtractionPolicy,
     TableExtractor,
 )
+from app.files.tables.factory import build_default_table_extractor
 from app.files.temporary_storage import (
     TemporaryFileStorage,
     TemporaryFileStorageError,

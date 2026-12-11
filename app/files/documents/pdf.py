@@ -4,7 +4,7 @@ from typing import Any
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from app.files.document_extraction import (
+from app.files.documents.extraction import (
     DocumentLimitError,
     DocumentPart,
     DocumentReadError,

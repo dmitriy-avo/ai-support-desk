@@ -1,12 +1,12 @@
 from dataclasses import replace
 from pathlib import Path
 
-from app.files.default_document_extractor import (
-    build_default_document_extractor,
-)
-from app.files.document_extraction import (
+from app.files.documents.extraction import (
     DocumentExtractionError,
     ExtractedDocument,
+)
+from app.files.documents.factory import (
+    build_default_document_extractor,
 )
 from app.files.temporary_storage import (
     TemporaryFileStorage,

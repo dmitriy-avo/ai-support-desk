@@ -1,6 +1,6 @@
 import pandas as pd
 
-from app.files.table_extraction import (
+from app.files.tables.extraction import (
     ExtractedTable,
     TableExtractionPolicy,
     TableReadError,

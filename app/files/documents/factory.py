@@ -1,10 +1,10 @@
-from app.files.document_extraction import DocumentExtractor
-from app.files.docx_extraction import DocxDocumentExtractor
-from app.files.pdf_extraction import (
+from app.files.documents.docx_reader import DocxDocumentExtractor
+from app.files.documents.extraction import DocumentExtractor
+from app.files.documents.pdf import (
     PdfDocumentExtractor,
     PdfExtractionPolicy,
 )
-from app.files.text_extraction import TextDocumentExtractor
+from app.files.documents.text import TextDocumentExtractor
 
 
 def build_default_document_extractor(

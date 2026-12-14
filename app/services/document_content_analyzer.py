@@ -4,7 +4,7 @@ from time import perf_counter
 from pydantic import ValidationError
 
 from app.files.validation import FileKind
-from app.llm.client import LLMClient, LLMResult, Message
+from app.llm.client import LLMClient, LLMResult, Message, JsonSchema
 from app.llm.errors import LLMClientError
 from app.models.document_analysis import DocumentAnalysis
 from app.prompts.document_analysis import DOCUMENT_ANALYSIS_PROMPT
@@ -12,7 +12,6 @@ from app.services.document_ai_context import PreparedFileContext
 
 
 DOCUMENT_ANALYSIS_SCHEMA_NAME = "document_analysis"
-DOCUMENT_ANALYSIS_SCHEMA = DocumentAnalysis.model_json_schema()
 DEVELOPER_INSTRUCTION = DOCUMENT_ANALYSIS_PROMPT.render()
 
 
@@ -46,6 +45,7 @@ class DocumentAIResult:
     completion_tokens: int | None
     total_tokens: int | None
     response_id: str
+    model_calls: int = 1
 
 
 class DocumentContentAnalyzer:
@@ -70,7 +70,7 @@ class DocumentContentAnalyzer:
             llm_result = self._llm_client.generate_structured(
                 messages=messages,
                 schema_name=DOCUMENT_ANALYSIS_SCHEMA_NAME,
-                schema=DOCUMENT_ANALYSIS_SCHEMA,
+                schema=self._build_schema(context.references),
             )
         except LLMClientError as error:
             raise DocumentContentAnalyzerError(
@@ -128,6 +128,16 @@ class DocumentContentAnalyzer:
                 ),
             },
         ]
+
+    @staticmethod
+    def _build_schema(
+        available_references: tuple[str, ...],
+    ) -> JsonSchema:
+        schema = DocumentAnalysis.model_json_schema()
+        fact_schema = schema["$defs"]["DocumentFact"]
+        reference_schema = fact_schema["properties"]["reference"]
+        reference_schema["enum"] = list(available_references)
+        return schema
 
     @staticmethod
     def _parse_result(
